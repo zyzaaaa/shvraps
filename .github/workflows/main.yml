@@ -16,6 +16,21 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Locate project (unzip if needed)
+        id: proj
+        run: |
+          if [ -z "$(find . -name settings.gradle.kts -not -path './.git/*' -print -quit)" ]; then
+            ZIP=$(find . -maxdepth 2 -name '*.zip' -print -quit)
+            if [ -n "$ZIP" ]; then unzip -q -o "$ZIP" -d _unz; fi
+          fi
+          S=$(find . -name settings.gradle.kts -not -path './.git/*' -print -quit)
+          if [ -z "$S" ]; then
+            echo "settings.gradle.kts not found. Repo contents:"
+            find . -not -path './.git/*' | head -50
+            exit 1
+          fi
+          echo "dir=$(dirname "$S")" >> "$GITHUB_OUTPUT"
+
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
@@ -24,9 +39,10 @@ jobs:
           gradle-version: "8.7"
 
       - name: Build debug APK
+        working-directory: ${{ steps.proj.outputs.dir }}
         run: gradle assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: school-widget-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: "**/build/outputs/apk/debug/app-debug.apk"
